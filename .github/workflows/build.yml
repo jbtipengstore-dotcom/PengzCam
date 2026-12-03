@@ -30,32 +30,34 @@ jobs:
         shell: bash
         run: |
           set -e
-          if find . -type f \\( -name settings.gradle -o -name settings.gradle.kts \\) -not -path '*/.gradle/*' | grep -q .; then
+          SETTINGS_FILE=$(find . -type f -name settings.gradle.kts -o -name settings.gradle | head -n 1)
+
+          if [ -n "$SETTINGS_FILE" ]; then
             echo "Android project is already extracted."
           else
-            ZIP_FILE="$(find . -maxdepth 3 -type f -name 'PENGZ-CAMERA-SOURCE*.zip' | sort | tail -n 1)"
+            ZIP_FILE=$(find . -maxdepth 4 -type f -name 'PENGZ-CAMERA-SOURCE*.zip' | head -n 1)
             if [ -z "$ZIP_FILE" ]; then
-              echo "ERROR: Project Gradle files and PENGZ-CAMERA-SOURCE*.zip were not found."
-              echo "Upload the source ZIP to the repository root, or extract it there."
-              find . -maxdepth 3 -type f | sort | head -n 200
+              echo "ERROR: ZIP source tidak ditemukan."
+              echo "Upload PENGZ-CAMERA-SOURCE-ONLY.zip ke halaman utama repository."
+              find . -maxdepth 4 -type f | sort | head -n 200
               exit 1
             fi
-            echo "Extracting: $ZIP_FILE"
+            echo "Extracting $ZIP_FILE"
             mkdir -p .pengz_source
             unzip -o "$ZIP_FILE" -d .pengz_source
           fi
 
-      - name: Build Android APK
+      - name: Build APK
         shell: bash
         run: |
           set -e
-          SETTINGS_FILE="$(find . -type f \\( -name settings.gradle -o -name settings.gradle.kts \\) -not -path '*/.gradle/*' | head -n 1)"
+          SETTINGS_FILE=$(find . -type f -name settings.gradle.kts -o -name settings.gradle | head -n 1)
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "ERROR: settings.gradle(.kts) still not found after extraction."
+            echo "ERROR: settings.gradle(.kts) tidak ditemukan setelah ekstrak."
             exit 1
           fi
-          PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
-          echo "Building project in: $PROJECT_DIR"
+          PROJECT_DIR=$(dirname "$SETTINGS_FILE")
+          echo "Project directory: $PROJECT_DIR"
           gradle --no-daemon -p "$PROJECT_DIR" assembleDebug
 
       - name: Upload APK
@@ -64,4 +66,3 @@ jobs:
           name: PENGZ-CAMERA-APK
           path: '**/app/build/outputs/apk/debug/app-debug.apk'
           if-no-files-found: error
-          
